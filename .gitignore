@@ -1,0 +1,15 @@
+# Backup & temporary files
+*.bak
+*.bak-*
+*.tmp
+*.swp
+*~
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local scratch / context state
+.context/
+scratch/
