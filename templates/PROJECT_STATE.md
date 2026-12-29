@@ -9,7 +9,7 @@
 - **Definition of Done:** <verifiable checks or render/audio targets>
 
 ## 2. Verified Architecture / Creative Locks
-- <Decision or creative lock (e.g., API contract, aspect ratio, voice clock, approved scenes/takes) + brief rationale>
+- <Decision or creative lock (e.g., API contract, voice clock, approved scenes/takes; the look itself is in AGENTS.md) + brief rationale>
 
 ## 3. Current Work in Progress (On Disk)
 - Modified / key files: `<paths>`

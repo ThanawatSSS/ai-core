@@ -10,10 +10,10 @@
 
 ```text
 ~/.ai-core/
-├── GLOBAL_RULES.md                 # กฎกลาง (Rules 0–8: Scope Gate, Disk=Truth, Read-Before-Edit, 2-Strike, Worker & Adviser, Living State, Code Map, วัดผล, สร้างเครื่องมือครั้งเดียว)
+├── GLOBAL_RULES.md                 # กฎกลาง (Rules 0–8: หาบรีฟแล้วเริ่ม, Disk=Truth, Read-Before-Edit, 2-Strike, Worker & Adviser, Living State, Code Map, วัดผล, สร้างเครื่องมือครั้งเดียว)
 ├── sync-links.ps1                  # สคริปต์ติดตั้ง & ซ่อม HardLinks / Junctions / Pointers แบบ Idempotent (รันซ้ำได้ปลอดภัย)
 ├── templates/
-│   ├── AGENTS.md                   # เทมเพลตกฎระดับโปรเจกต์ (รองรับทั้ง Software, Video/Motion Graphics, 3D)
+│   ├── AGENTS.md                   # ใบโปรเจกต์: เอาไปใช้ที่ไหน อะไรต้องถูก หน้าตาแบบไหน ทำถึงขั้นไหน
 │   ├── PROJECT_STATE.md            # เทมเพลต Living State (<=150 บรรทัด, Whitelist/Blacklist, Single-Writer)
 │   ├── TRIED.md                    # สิ่งที่ลองแล้วเวิร์ค/ไม่เวิร์ค บรรทัดละเรื่อง (<=100 บรรทัด) กันลองซ้ำ
 │   ├── LOOP.md                     # งานยาวหรืองานปรับปรุง: เป้า ตัววัด เพดาน งบ จุดหยุด
@@ -24,6 +24,7 @@
 ├── tests/                          # เทสต์ของ hooks กับ tools
 ├── results/                        # ผลทดสอบส่วนตัวของเจ้าของ repo เท่านั้น (คนเดียว เครื่องเดียว)
 └── skills/
+    ├── project-setup/SKILL.md      # เขียนใบโปรเจกต์: โฟลเดอร์ใหม่ หลายช่องใต้หลังคาเดียว หรือเก็บสไตล์จากงานที่เสร็จแล้ว
     ├── measured-loop/SKILL.md      # วงจรวัดผล: แก้ทีละอย่าง วัด เก็บหรือย้อน หยุดเมื่อถึงเป้า เพดาน หรืองบ
     ├── bug-hunt/SKILL.md           # ล่าบั๊กด้วยโมเดลเล็กหลายตัว: จุดเริ่มต่างกัน บอร์ดเดียวกัน ตรวจซ้ำให้กัน ข้อขัดแย้งส่งโมเดลใหญ่
     ├── frontend-craft/SKILL.md     # วางแผน สร้าง และพิสูจน์หน้าจอ เป็นหลักตัดสินใจ ไม่กำหนดหน้าตา
@@ -54,9 +55,9 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-core\sync-links.p
 ### สิ่งที่ `sync-links.ps1` จัดการให้อัตโนมัติ (แบบไม่ทับ Config เดิม)
 1. **Antigravity:** สร้าง native plugin `~/.gemini/config/plugins/ai-core/` พร้อม NTFS HardLink `rules/AGENTS.md` → `GLOBAL_RULES.md` และผูก `~/.gemini/config/skills.json` เข้ากับ `~/.ai-core/skills`
 2. **Gemini CLI:** สร้าง HardLink `~/.gemini/GLOBAL_RULES.md` และเติม `@./GLOBAL_RULES.md` ลงบนสุดของ `~/.gemini/GEMINI.md` (สำรองไฟล์เดิมเป็น `.bak` หากมีการแก้)
-3. **Claude Code:** เติม `@~/.ai-core/GLOBAL_RULES.md` ลงบนสุดของ `~/.claude/CLAUDE.md` และสร้าง Directory Junctions ของ 7 core skills ใน `~/.claude/skills/` พร้อม HardLink `~/.claude/agents/advisor.md`
+3. **Claude Code:** เติม `@~/.ai-core/GLOBAL_RULES.md` ลงบนสุดของ `~/.claude/CLAUDE.md` และสร้าง Directory Junctions ของ 8 core skills ใน `~/.claude/skills/` พร้อม HardLink `~/.claude/agents/advisor.md`
 4. **OpenCode:** เพิ่ม path ของ `GLOBAL_RULES.md` เข้า `instructions` ใน `~/.config/opencode/opencode.json` (โดยไม่ลบทับ MCP servers เดิม) และสร้าง Junctions ใน `~/.config/opencode/skills/`
-5. **Shared `.agents` & Aetox:** สร้าง Junctions ของ 7 core skills ใน `~/.agents/skills/` และ `~/.aetox/skills/` (และผูกกฎ Handoff เข้า `%APPDATA%\aetox\subagents\general.md` หากติดตั้ง Aetox ไว้)
+5. **Shared `.agents` & Aetox:** สร้าง Junctions ของ 8 core skills ใน `~/.agents/skills/` และ `~/.aetox/skills/` (และผูกกฎ Handoff เข้า `%APPDATA%\aetox\subagents\general.md` หากติดตั้ง Aetox ไว้)
 6. **Start Hooks (ต้องมี Python 3):** เติม `core_state.py` เข้า `~/.claude/settings.json` (SessionStart, UserPromptSubmit) และ plugin `ai-core` ของ Antigravity (SessionStart) โดยไม่แตะ hook เดิม สำรองไฟล์เดิมเป็น `.before-ai-core.bak`
 7. **Git Auto-Sync Hook:** ติดตั้ง `post-merge` และ `post-rewrite` hook ใน `.git/hooks/` เพื่อให้เวลา `git pull` แล้วไฟล์ `GLOBAL_RULES.md` เปลี่ยนแปลง ระบบจะซ่อม NTFS HardLinks ให้เองอัตโนมัติ
 
@@ -85,11 +86,29 @@ git push
 
 ## สรุปวิธีใช้งานจริง (Daily Workflow Cheat Sheet)
 
-### 1. พฤติกรรมอัตโนมัติตามลักษณะงาน (Rule 0)
-- **Case 0 — No Folder / งานจุกจิก / ถาม-ตอบ / สคริปต์สั้น / แก้ 1 ไฟล์:** สั่งงานตามปกติได้เลย Agent จะ **ไม่สร้าง** `AGENTS.md` หรือ `.context/PROJECT_STATE.md` ให้รกโฟลเดอร์
-- **Case A — Greenfield (เริ่มโปรเจกต์ใหม่จาก 0 ทั้งโค้ด / Video / 3D):** เปิดโฟลเดอร์โปรเจกต์แล้วสั่งงาน Agent จะวาง `./AGENTS.md` และ `./.context/PROJECT_STATE.md` จาก `templates/` ให้เอง
-- **Case B — Brownfield (โปรเจกต์เก่าที่ยังไม่มีระบบ):** เปิดโฟลเดอร์แล้วสั่งงาน Agent จะสำรวจโครงสร้างแบบ Read-Only, สร้าง `AGENTS.md` + `.context/PROJECT_STATE.md`, ซ่อน `.context/` ใน `.git/info/exclude`, สรุป 5 บรรทัด แล้วจึงเริ่มแก้โค้ด
-- *(สำหรับเครื่องมือที่ไม่มี global config เช่น `dsh` / `Freebuff`: ในงานใหม่ให้สั่งนำ 1 บรรทัดว่า `Read ~/.ai-core/GLOBAL_RULES.md first.`)*
+### 1. เริ่มงานแบบไหน AI ทำอย่างไร (Rule 0)
+
+AI หาบรีฟเองก่อน ไม่สัมภาษณ์ **ของที่ใกล้กว่าชนะ:** คำสั่ง → ใบของโฟลเดอร์นั้น (`AGENTS.md`) → ใบของโฟลเดอร์แม่ → งานที่เสร็จแล้วข้างๆ → เดา แล้วบอกหนึ่งบรรทัดว่าเข้าใจงานว่าอะไร
+
+| คุณเริ่มแบบนี้ | AI จะ | ไฟล์ที่เพิ่มนอกจากงาน |
+|---|---|---|
+| บอกว่าโฟลเดอร์นี้เอาไว้ทำอะไร | เขียนใบให้จากคำของคุณ ใส่ `?` ตรงที่เดา แล้วให้คุณแก้ | `AGENTS.md` |
+| เปิดโฟลเดอร์ใหญ่ที่มีหลายช่องหลายสไตล์ | หาช่องจากชื่อหรือเรื่อง ใช้ใบของโฟลเดอร์ใหญ่กับของช่องนั้น ไม่เอาของช่องอื่นมาปน | ไม่มี ยกเว้นช่องใหม่ได้โฟลเดอร์กับใบของตัวเอง |
+| สั่งชิ้นเดียวเลย หรือแค่อยากเห็น | เลือกให้ บอกว่าเลือกอะไร แล้วทำ | ไม่มี |
+| ให้ path กับรายละเอียด | แก้เฉพาะที่สั่ง ของเดิมยังย้อนได้ | ไม่มี |
+| บอกแค่ว่าแก้อะไรในงานเก่า | ยึดหน้าตาจากชิ้นงานนั้นก่อน แล้วค่อยดูใบ | ไม่มี |
+| โปรเจกต์โค้ดเก่าที่ยังไม่มีใบ และต้องแก้หลายไฟล์ (Case B) | สำรวจแบบอ่านอย่างเดียว เขียนใบกับสถานะ สรุป 5 บรรทัด แล้วทำต่อ | `AGENTS.md`, `.context/PROJECT_STATE.md` |
+
+ตัวอย่างโฟลเดอร์ใหญ่ ใบข้างบนเก็บของที่ทุกช่องใช้ร่วมกัน ใบของช่องเก็บเฉพาะที่ต่าง:
+
+```text
+youtube/
+├── AGENTS.md            # 1920x1080, -14 LUFS, คำบรรยายไทย และรายชื่อช่อง
+├── nithan/AGENTS.md     # การ์ตูนนุ่ม แสงอุ่น กระต่ายปุย
+└── phi-thai/AGENTS.md   # อนิเมะโทนมืด เสียงกระซิบ
+```
+
+*(เครื่องมือที่ไม่มี global config เช่น `dsh` / `Freebuff`: สั่งนำ 1 บรรทัดว่า `Read ~/.ai-core/GLOBAL_RULES.md first.`)*
 
 ### 2. วัดผลและคุม Usage
 

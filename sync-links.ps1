@@ -14,7 +14,7 @@ $AiCore = $PSScriptRoot
 if (-not $AiCore) { $AiCore = Join-Path $HomeDir '.ai-core' }
 $GlobalRules = Join-Path $AiCore 'GLOBAL_RULES.md'
 $SkillsSrc = Join-Path $AiCore 'skills'
-$SkillNames = @('subagent-orchestrator', 'cross-agent-delegate', 'deep-scout', 'state-handoff', 'measured-loop', 'bug-hunt', 'frontend-craft')
+$SkillNames = @('subagent-orchestrator', 'cross-agent-delegate', 'deep-scout', 'state-handoff', 'measured-loop', 'bug-hunt', 'frontend-craft', 'project-setup')
 
 if (-not (Test-Path -LiteralPath $GlobalRules)) {
     throw "Missing source file: $GlobalRules"

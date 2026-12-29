@@ -2,15 +2,12 @@
 
 Single Source of Truth across all AI CLIs, IDEs, and workflows (Modes 1, 2, 3).
 
-## Rule 0 — Scope Gate & Auto-Bootstrap (Before Editing Project Files)
-First classify the request before scaffolding anything:
-- **Case 0 — Non-Project / No Folder / Ad-hoc / Quick Creative (SKIP Bootstrap):** Do NOT create `AGENTS.md` or `.context/PROJECT_STATE.md` when:
-  - There is no active workspace, or cwd is Home (`~`), `Desktop`, `Downloads`, or temp/scratch;
-  - The task is Q&A, research, writing, brainstorming, songwriting, a one-off script, or a quick non-coding/media tweak;
-  - You are doing read-only inspection or a trivial 1-file edit in an existing repo.
-  Apply Rules 1–3 only (zero state-file ceremony).
-- **Case A — Greenfield (new software or code-rendered video/3D project):** Auto-scaffold `./AGENTS.md` (adapted to stack — code or media/video), thin tool pointer(s) (`CLAUDE.md` / `GEMINI.md` if needed), and `./.context/PROJECT_STATE.md` from `~/.ai-core/templates/`.
-- **Case B — Brownfield (existing multi-file project without system, before substantive edits):** Do NOT edit project files yet. Run a read-only Discovery Pass (tree, manifests, entry points, latest 10 git commits — load `deep-scout` if >3 files), generate `./AGENTS.md` and `./.context/PROJECT_STATE.md`, add `.context/` to `.git/info/exclude` if in a git repo (keeps `git status` clean), show a concise 5-line summary, then proceed.
+## Rule 0 — Find the Brief, Then Start
+- **Nearest source wins:** the request (for this job only; where it departs from the sheet, that is meant), then the sheet (`AGENTS.md`) of the work's folder and those above it (open them yourself), then finished pieces beside it, then your own guess. When changing a piece, the piece itself comes before any sheet. A sheet about other work does not count.
+- **Start, do not interview:** say in one line what you took the job to be, with the choices you made (use, look, size, how much), and start. Ask one question only when a wrong guess would cost hours or cannot be undone.
+- **No files besides the work** for a question, a one-off, a trial ("I want to see ...") or a change, with or without a sheet. Before changing a file that is not in git, copy it beside itself.
+- **A sheet** (`AGENTS.md`, by `project-setup`) when the user says what a folder is for, adds a channel or series, starts software that will be kept, or agrees to keep the style of an accepted piece; offer that when more of the same is coming. `./.context/PROJECT_STATE.md` only for work over several sessions; in a git repo add `.context/` to `.git/info/exclude`. Templates: `~/.ai-core/templates/`.
+- **Case B — existing code project without a sheet, before a change across several files:** read-only discovery first (tree, manifests, entry points, latest 10 commits; `deep-scout` if >3 files), then sheet and state, a 5-line summary, then go on.
 
 ## Rule 1 — Disk Is Source of Truth
 Trust current files on disk, latest command outputs, and actual rendered/measured outputs (builds, tests, rendered frames, audio LUFS) over chat history or compacted summaries. Discard resolved errors immediately; a dead end becomes one line in `./.context/TRIED.md` (Rule 5).
@@ -51,4 +48,4 @@ To improve something (speed, quality, size, cost), work unattended, or compare t
 First look for a tool that already makes it: the project's scripts, `~/.ai-core/tools/README.md`, a connected app (MCP). What is made a second time, or must come out the same every time, becomes a tool with parameters and its own check; later runs call it.
 
 ## Lazy-Loaded Core Skills (`~/.ai-core/skills/`)
-Load on demand only: `measured-loop` (Rule 7), `bug-hunt` (testing by several small models), `frontend-craft` (anything a person sees or operates), `subagent-orchestrator` (Mode 2), `cross-agent-delegate` (Mode 1), `deep-scout` (Discovery/Read-Before-Edit), `state-handoff` (State Sync & Clean Break).
+Load on demand only: `project-setup` (Rule 0, before writing or changing a sheet), `measured-loop` (Rule 7), `bug-hunt` (testing by several small models), `frontend-craft` (anything a person sees or operates), `subagent-orchestrator` (Mode 2), `cross-agent-delegate` (Mode 1), `deep-scout` (Discovery/Read-Before-Edit), `state-handoff` (State Sync & Clean Break).

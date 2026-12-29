@@ -9,7 +9,7 @@ Use to maintain `./.context/PROJECT_STATE.md` as a clean living state and prepar
 
 ## 1. Sync Rules for `.context/PROJECT_STATE.md`
 - **Hard Cap:** Strictly **<=150 lines**.
-- **Whitelist ONLY:** Active goal, verified architecture or creative/media locks (aspect ratio, audio/voice clock, palette, approved scenes/takes), current WIP on disk, latest verified check/render result, active blockers, exact next step.
+- **Whitelist ONLY:** Active goal, verified architecture or creative/media locks (voice clock, approved scenes/takes; size, palette and look are in the sheet), current WIP on disk, latest verified check/render result, active blockers, exact next step.
 - **Blacklist (Drop Immediately):** Resolved errors, raw command outputs, speculative ideas, chat history. A failed attempt becomes one line in `./.context/TRIED.md` (from `~/.ai-core/templates/`, <=100 lines): approach -> result in numbers, why, and when a new try is worth it.
 - **Single-Writer Check:** If running as a Mode 2 sub-agent, DO NOT edit `PROJECT_STATE.md` or `TRIED.md`; emit `[HANDOFF REPORT]` instead.
 
