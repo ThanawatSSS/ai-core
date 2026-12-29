@@ -23,22 +23,31 @@ SECTION = 1_800             # of a longer one: this much of the goal and of the 
 FIRST, STEP = 300_000, 200_000
 
 
+def git(folder: pathlib.Path, *what: str) -> str | None:
+    """What git answers, or None."""
+    try:
+        done = subprocess.run(["git", "-C", str(folder), *what], capture_output=True, text=True, timeout=2, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
 def project_folder(cwd: str) -> pathlib.Path | None:
-    """The folder whose .context holds the state: this one, one above it, or the main checkout of this worktree."""
+    """The folder whose .context holds the state: the main checkout of this worktree, this folder, or one above it."""
     here = pathlib.Path(cwd).resolve()
     for folder in (here, *here.parents):
         if folder == pathlib.Path.home():
             return None
-        if (folder / ".context" / "PROJECT_STATE.md").is_file():
+        own = (folder / ".context" / "PROJECT_STATE.md").is_file()
+        dot = folder / ".git"
+        if dot.is_file():                                          # a worktree: "gitdir: <main>/.git/worktrees/<name>"; its own copy is an old one
+            points = dot.read_text(encoding="utf-8", errors="replace").partition("gitdir:")[2].strip()
+            main = (folder / points).resolve().parent.parent.parent if points else folder
+            if (main / ".context" / "PROJECT_STATE.md").is_file():
+                return main
+        if own:
             return folder
-        git = folder / ".git"
-        if git.is_file():                                          # a worktree: "gitdir: <main>/.git/worktrees/<name>"
-            points = git.read_text(encoding="utf-8", errors="replace").partition("gitdir:")[2].strip()
-            if not points:
-                return None
-            main = (folder / points).resolve().parent.parent.parent
-            return main if (main / ".context" / "PROJECT_STATE.md").is_file() else None
-        if git.is_dir():
+        if dot.exists():
             return None
     return None
 
@@ -60,13 +69,13 @@ def state_text(folder: pathlib.Path, summarised: bool) -> str:
     file = folder / ".context" / "PROJECT_STATE.md"
     text = re.sub(r"<!--.*?-->\n?", "", file.read_text(encoding="utf-8", errors="replace"), flags=re.S).strip()
     written = file.stat().st_mtime
+    span = (f"--since=@{int(written)}", "HEAD")
+    if git(folder, "ls-files", "--", str(file)) and git(folder, "diff", "--name-only", "HEAD", "--", str(file)) == "":
+        kept = (git(folder, "log", "-1", "--format=%ct %H", "--", str(file)) or "").split()
+        if len(kept) == 2:                                         # the file is in git as it stands: a fresh clone's own dates say nothing
+            written, span = int(kept[0]), (f"{kept[1]}..HEAD",)
     age = ago(time.time() - written)
-    try:
-        git = subprocess.run(["git", "-C", str(folder), "rev-list", "--count", f"--since=@{int(written)}", "HEAD"], capture_output=True, text=True,
-                             timeout=3, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        commits = int(git.stdout) if git.returncode == 0 else 0
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        commits = 0
+    commits = int(git(folder, "rev-list", "--count", *span) or 0)
     lines = [f"ai-core: state of the project in {folder}, from .context/PROJECT_STATE.md (written {age}"
              + (f", {commits} commit{'s' if commits > 1 else ''} since" if commits else "") + ")."]
     if summarised:

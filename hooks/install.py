@@ -6,6 +6,8 @@ import sys
 
 HOME = pathlib.Path.home()
 SCRIPT = pathlib.Path(__file__).resolve().with_name("core_state.py")
+# Python leaves with 2 when its script is gone, and to Claude Code 2 means "block this prompt". So the script is looked for first.
+RUN = "import os, runpy; p = '%s'; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')" % SCRIPT.as_posix().replace("'", "\\'")
 
 
 def save(file: pathlib.Path, data: dict, old: str | None) -> None:
@@ -24,7 +26,7 @@ def claude() -> None:
     file = HOME / ".claude" / "settings.json"
     old = file.read_text(encoding="utf-8-sig") if file.is_file() else None
     data = json.loads(old) if old else {}                    # a settings file that is not JSON stops here, untouched
-    command = f'"{sys.executable}" "{SCRIPT}"'
+    command = f'"{sys.executable}" -c "{RUN}"'
     for event in ("SessionStart", "UserPromptSubmit"):
         groups = data.setdefault("hooks", {}).setdefault(event, [])
         mine = next((h for g in groups for h in g.get("hooks", []) if SCRIPT.name in h.get("command", "")), None)

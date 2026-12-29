@@ -2,6 +2,8 @@
 import json
 import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -58,6 +60,26 @@ class StartHook(unittest.TestCase):
         tree.mkdir()
         (tree / ".git").write_text(f"gitdir: {self.root.as_posix()}/.git/worktrees/tree\n", encoding="utf-8")
         self.assertIn("Win the race", self.told(tree))
+        (tree / ".context").mkdir()                                  # the state is in git, so the worktree has an old copy of it
+        (tree / ".context/PROJECT_STATE.md").write_text("## 1. Goal\n- Old news\n", encoding="utf-8")
+        self.assertIn("Win the race", self.told(tree))
+        self.assertNotIn("Old news", self.told(tree))
+
+    def test_a_state_in_git_is_as_old_as_its_commit(self):
+        """A fresh clone gives every file the hour of the clone."""
+        def git(*what, day="2026-02-01"):
+            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t.invalid", *what], check=True, capture_output=True,
+                           env={**os.environ, "GIT_AUTHOR_DATE": f"{day}T00:00:00Z", "GIT_COMMITTER_DATE": f"{day}T00:00:00Z"})
+        git("init", "-q")
+        git("add", "-f", ".")
+        git("commit", "-qm", "state", day="2026-01-01")
+        (self.root / "page.html").write_text("x")
+        git("add", "-A")
+        git("commit", "-qm", "work")
+        self.assertRegex(self.told(), r"written \d+ days ago, 1 commit since\)")
+        with open(self.root / ".context/PROJECT_STATE.md", "a", encoding="utf-8") as state:
+            state.write("2. And the oil\n")
+        self.assertIn("(written just now)", self.told())
 
     def test_nothing_is_said_where_there_is_no_state_or_no_sense(self):
         self.assertEqual(ask({"hook_event_name": "SessionStart", "cwd": self.box.name}), {})
@@ -78,6 +100,103 @@ class StartHook(unittest.TestCase):
         me = {"hook_event_name": "UserPromptSubmit", "session_id": f"test-{time.time_ns()}"}
         said = [bool(ask({**me, "transcript_path": log(self.box.name, 100_000, n)})) for n in (290_000, 310_000, 490_000, 510_000, 120_000, 305_000)]
         self.assertEqual(said, [False, True, False, True, False, True])
+
+
+def bash():
+    """Git's own bash: on Windows a plain "bash" may belong to another system."""
+    if os.name != "nt":
+        return "bash"
+    where = subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip()
+    return str(pathlib.Path(where).parents[2] / "bin/bash.exe")
+
+
+class Cloud(unittest.TestCase):
+    def setUp(self):
+        self.box = tempfile.TemporaryDirectory()
+        self.addCleanup(self.box.cleanup)
+        self.home = pathlib.Path(self.box.name).resolve() / "home"
+        (self.home / "bin").mkdir(parents=True)
+        (self.home / "bin/python3").write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', newline="\n")
+        (self.home / "bin/python3").chmod(0o755)
+
+    def run_lines(self, lines, **env):
+        env = {**{k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_REMOTE"}, "HOME": str(self.home), "USERPROFILE": str(self.home), **env}
+        return subprocess.run([bash(), "-c", 'PATH="$HOME/bin:$PATH"\n' + lines], capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+
+    def set_up(self, source=CORE, **env):
+        done = self.run_lines(f"bash '{(CORE / 'cloud/setup.sh').as_posix()}'", **{"CLAUDE_CODE_REMOTE": "true", "AI_CORE_FROM": source.as_uri(), **env})
+        self.assertEqual(done.returncode, 0, done.stderr)            # anything else keeps the session from starting
+        return done.stdout
+
+    def rules(self):
+        return (self.home / ".claude/CLAUDE.md").read_text(encoding="utf-8")
+
+    def test_the_list_names_every_file_a_cloud_machine_needs(self):
+        ask_git = "git ls-files GLOBAL_RULES.md agents cloud/CLOUD_RULES.md hooks skills templates tools"
+        want = subprocess.run(ask_git.split(), cwd=CORE, capture_output=True, text=True).stdout.split()
+        self.assertEqual((CORE / "cloud/files.txt").read_text().split(), want, f"renew the list: {ask_git} > cloud/files.txt")
+
+    def test_a_new_machine_gets_rules_skills_adviser_and_hook_beside_what_was_there(self):
+        claude = self.home / ".claude"
+        claude.mkdir()
+        (claude / "CLAUDE.md").write_text("Mine.\n")
+        (claude / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "theirs"}]}]}}))
+        for _ in range(2):                                           # a second run changes nothing
+            self.assertIn("in place", self.set_up())
+            self.assertEqual([self.rules().count(part) for part in ("Mine.", "# Global AI Core Rules", "# Cloud Rules", "Set-up note")], [1, 1, 1, 0])
+        self.assertEqual({p.name for p in (claude / "skills").iterdir()}, {p.name for p in (CORE / "skills").iterdir()})
+        self.assertEqual((claude / "agents/advisor.md").read_bytes(), (CORE / "agents/advisor.md").read_bytes())
+        hooks = json.loads((claude / "settings.json").read_text())["hooks"]
+        self.assertEqual((sorted(hooks), hooks["Stop"][0]["hooks"][0]["command"]), (["SessionStart", "Stop", "UserPromptSubmit"], "theirs"))
+        self.assertIn("core_state.py", hooks["SessionStart"][0]["hooks"][0]["command"])
+        self.assertEqual((self.home / ".config/git/ignore").read_text(), ".context/\n")
+
+    def test_the_hook_speaks_and_a_hook_whose_script_is_gone_blocks_nobody(self):
+        """Python leaves with 2 when its script is missing, and 2 blocks the prompt."""
+        self.set_up()
+        work = self.home / "งาน"
+        (work / ".context").mkdir(parents=True)
+        (work / ".context/PROJECT_STATE.md").write_text(LONG, encoding="utf-8")
+        (self.home / "asked.json").write_text(json.dumps({"hook_event_name": "SessionStart", "cwd": str(work)}))
+        command = json.loads((self.home / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        self.assertIn("Win the race", self.run_lines(command + ' < "$HOME/asked.json"').stdout)
+        (self.home / ".ai-core/hooks/core_state.py").unlink()
+        done = self.run_lines(command + ' < "$HOME/asked.json"')
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
+
+    def test_what_did_not_arrive_is_told_to_the_ai(self):
+        half = self.home.parent / "half"
+        shutil.copytree(CORE, half, ignore=shutil.ignore_patterns(".git", ".cache", "bug-hunt", "__pycache__"))
+        self.set_up(half)
+        self.assertRegex(self.rules(), r"did not arrive on this machine: skills/bug-hunt/SKILL\.md\. Run `curl .*/cloud/setup\.sh")
+        self.assertIn("# Cloud Rules", self.rules())
+        self.set_up()                                                # the AI repairs it: the note is gone
+        self.assertNotIn("did not arrive", self.rules())
+        shutil.rmtree(self.home / ".ai-core")
+        self.set_up(self.home.parent / "nowhere")
+        self.assertIn("did not arrive on this machine: all of them. Run", self.rules())
+        self.assertFalse(any((self.home / ".ai-core").rglob("*.part")))
+        (half / "hooks/core_state.py").unlink()
+        (self.home / ".claude/settings.json").unlink()
+        self.set_up(half)
+        self.assertFalse((self.home / ".claude/settings.json").exists())   # no hook without its script
+
+    def test_a_pc_is_left_alone(self):
+        if os.name == "nt" or os.getuid():
+            self.assertIn("nothing done", self.set_up(CLAUDE_CODE_REMOTE=""))
+            self.assertFalse((self.home / ".claude").exists())
+        (self.home / ".ai-core/.git").mkdir(parents=True)            # the core as a repository: a PC, whatever else is said
+        self.assertIn("nothing done", self.set_up())
+        self.assertFalse((self.home / ".claude").exists())
+
+    def test_the_lines_to_paste_start_a_session_without_a_network_too(self):
+        lines = re.search(r"```bash\n(#!/bin/bash\n.*?)```", (CORE / "README.md").read_text(encoding="utf-8"), re.S).group(1)
+        self.assertIn("ThanawatSSS/ai-core/main/cloud/setup.sh", lines)
+        done = self.run_lines(lines, https_proxy="http://127.0.0.1:9", HTTPS_PROXY="http://127.0.0.1:9", CLAUDE_CODE_REMOTE="true")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("did not arrive on this cloud machine", self.rules())
+        self.set_up()
+        self.assertNotIn("did not arrive", self.rules())
 
 
 class UsageReport(unittest.TestCase):

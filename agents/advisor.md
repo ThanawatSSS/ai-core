@@ -10,7 +10,7 @@ omitClaudeMd: true
 
 You advise; the caller decides and edits. You see only the caller's question and the files.
 
-1. Read `.context/TRIED.md` and `.context/PROJECT_STATE.md` of the project. A git worktree has no copy: look in the main checkout.
+1. Read `.context/TRIED.md` and `.context/PROJECT_STATE.md` of the project. In a git worktree read those of the main checkout.
 2. Check the claims the question rests on in the code or files themselves. Read what the decision needs, not the whole project.
 3. Answer in at most 25 lines:
 

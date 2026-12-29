@@ -18,6 +18,7 @@
 │   ├── TRIED.md                    # สิ่งที่ลองแล้วเวิร์ค/ไม่เวิร์ค บรรทัดละเรื่อง (<=100 บรรทัด) กันลองซ้ำ
 │   ├── LOOP.md                     # งานยาวหรืองานปรับปรุง: เป้า ตัววัด เพดาน งบ จุดหยุด
 │   └── CODE_MAP.md                 # เทมเพลตแผนผังโค้ด (docs/map/) สำหรับโปรเจกต์ขนาดใหญ่
+├── cloud/                          # ชุดสำหรับ Claude Code บน Cloud: setup.sh (ติดตั้งบนเครื่อง Cloud), CLOUD_RULES.md (กฎที่ใช้เฉพาะที่นั่น), files.txt (รายการไฟล์ที่ดึง)
 ├── agents/advisor.md               # ที่ปรึกษาแบบอ่านอย่างเดียว (sub-agent `advisor` ใน Claude Code)
 ├── hooks/                          # ระบบบอกเอง ไม่ต้องรอให้ AI จำกฎ: สถานะโปรเจกต์ตอนเริ่ม และขนาดแชตเมื่อยาวเกิน 300k
 ├── tools/                          # เครื่องมือที่สร้างครั้งเดียวแล้วเรียกใช้ (สารบัญใน tools/README.md) usage_report.py (วัด usage), headless.py (เรียก worker ของแอปอื่น), hunt.py (ตั้งวงล่าบั๊ก)
@@ -60,6 +61,39 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-core\sync-links.p
 5. **Shared `.agents` & Aetox:** สร้าง Junctions ของ 8 core skills ใน `~/.agents/skills/` และ `~/.aetox/skills/` (และผูกกฎ Handoff เข้า `%APPDATA%\aetox\subagents\general.md` หากติดตั้ง Aetox ไว้)
 6. **Start Hooks (ต้องมี Python 3):** เติม `core_state.py` เข้า `~/.claude/settings.json` (SessionStart, UserPromptSubmit) และ plugin `ai-core` ของ Antigravity (SessionStart) โดยไม่แตะ hook เดิม สำรองไฟล์เดิมเป็น `.before-ai-core.bak`
 7. **Git Auto-Sync Hook:** ติดตั้ง `post-merge` และ `post-rewrite` hook ใน `.git/hooks/` เพื่อให้เวลา `git pull` แล้วไฟล์ `GLOBAL_RULES.md` เปลี่ยนแปลง ระบบจะซ่อม NTFS HardLinks ให้เองอัตโนมัติ
+
+---
+
+## ใช้กับ Claude Code บน Cloud
+
+Cloud เป็นเครื่องใหม่ทุกครั้งและเห็นแค่ของใน repo จึงไม่มีกฎกับ skill จากเครื่องคุณ ตั้งค่าครั้งเดียว แล้วทุกแชต Cloud ที่ใช้ environment นั้นจะได้ AI Core ไปด้วย
+
+1. เปิด [claude.ai/code](https://claude.ai/code) เชื่อม GitHub แล้ว[ติดตั้ง Claude GitHub App](https://github.com/apps/claude/installations/new) ให้ repo ส่วนตัวที่จะใช้
+2. ในหน้าเริ่มแชตใหม่ กดปุ่มแรกของแถวใต้ช่องพิมพ์ หา environment ชื่อ **Default** วางเมาส์ที่แถวนั้นแล้วกดไอคอนตั้งค่า
+3. เปิดแถว **Setup script** วางข้อความนี้ แล้วกด **Save changes** (Network access ใช้ **Limited** ที่ตั้งมาให้ได้เลย)
+
+```bash
+#!/bin/bash
+mkdir -p ~/.claude
+core='curl -fsSL --connect-timeout 10 --max-time 20 --retry 2 https://raw.githubusercontent.com/ThanawatSSS/ai-core/main/cloud/setup.sh -o /tmp/ai-core.sh && bash /tmp/ai-core.sh'
+eval "$core" || echo "The AI core did not arrive on this cloud machine. Run this now and read ~/.claude/CLAUDE.md again; if it fails, say so in your first answer: $core" >> ~/.claude/CLAUDE.md
+```
+
+4. เปิดแชต Cloud ใหม่ แล้วถามว่า `ตอนนี้อยู่บน Cloud หรือเครื่องผม กฎเฉพาะที่นี่มีอะไรบ้าง และมี skill ชื่อ project-setup กับ sub-agent ชื่อ advisor ในรายการไหม` ถ้าบอกกฎได้แปลว่าใช้ได้แล้ว (skill กับ advisor ที่ไม่อยู่ในรายการ AI จะเปิดอ่านจากไฟล์เอง)
+
+กฎเปลี่ยนตามเครื่องที่เปิดแชต ไม่ได้ติดไปกับแชต:
+
+| | เครื่องคุณ | Cloud |
+|---|---|---|
+| ใบโปรเจกต์ `AGENTS.md` | มี | มี (มากับ repo) |
+| `GLOBAL_RULES.md`, skills, `advisor` | มี | มี (สคริปต์ดึงมา) |
+| `cloud/CLOUD_RULES.md` | ไม่ใช้ | ใช้ |
+| `.context/PROJECT_STATE.md`, `TRIED.md` | มี | เฉพาะโปรเจกต์ที่เอาสองไฟล์นี้เข้า git |
+| โปรแกรมในเครื่อง การ์ดจอ AI ของค่ายอื่น | มี | ไม่มี |
+
+- **สถานะเลือกทีละโปรเจกต์:** บอก AI ว่า `โปรเจกต์นี้จะทำบน Cloud ด้วย` มันจะเช็กว่า repo เป็นส่วนตัว แล้วเอาเฉพาะสองไฟล์นี้เข้า git
+- **ทำหลายแชตพร้อมกันในโปรเจกต์เดียว:** บอกในคำสั่งว่า `แชตนี้เป็นหนึ่งใน 3 แชตที่ทำพร้อมกัน` มันจะอ่านสถานะอย่างเดียวแล้วรายงานใน PR ให้แชตหลักไปเขียน ถ้าไม่บอก ทุกแชตจะเขียนสถานะเองและไฟล์นั้นจะชนกันตอนรวมงาน (สั่งให้ AI แก้ได้) ส่วน sub-agent ในแชตเดียวกันไม่ต้องใช้ PR
+- **AI Core รุ่นใหม่** ไปถึง Cloud เองภายในราวสองวันตามอายุแคชของ environment ถ้าอยากได้ทันที แก้ช่อง Setup script นิดเดียว (เช่น เติมบรรทัด `# 2026-12-29`) แล้วบันทึก จากนั้นเปิดแชตใหม่
 
 ---
 

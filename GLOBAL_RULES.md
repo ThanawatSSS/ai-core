@@ -6,7 +6,7 @@ Single Source of Truth across all AI CLIs, IDEs, and workflows (Modes 1, 2, 3).
 - **Nearest source wins:** the request (for this job only; where it departs from the sheet, that is meant), then the sheet (`AGENTS.md`) of the work's folder and those above it (open them yourself), then finished pieces beside it, then your own guess. When changing a piece, the piece itself comes before any sheet. A sheet about other work does not count.
 - **Start, do not interview:** say in one line what you took the job to be, with the choices you made (use, look, size, how much), and start. Ask one question only when a wrong guess would cost hours or cannot be undone.
 - **No files besides the work** for a question, a one-off, a trial ("I want to see ...") or a change, with or without a sheet. Before changing a file that is not in git, copy it beside itself.
-- **A sheet** (`AGENTS.md`, by `project-setup`) when the user says what a folder is for, adds a channel or series, starts software that will be kept, or agrees to keep the style of an accepted piece; offer that when more of the same is coming. `./.context/PROJECT_STATE.md` only for work over several sessions; in a git repo add `.context/` to `.git/info/exclude`. Templates: `~/.ai-core/templates/`.
+- **A sheet** (`AGENTS.md`, by `project-setup`) when the user says what a folder is for, adds a channel or series, starts software that will be kept, or agrees to keep the style of an accepted piece; offer that when more of the same is coming. `./.context/PROJECT_STATE.md` only for work over several sessions; in a git repo add `.context/` to `.git/info/exclude` (a project worked on in the cloud keeps two of its files in git: `state-handoff`). Templates: `~/.ai-core/templates/`.
 - **Case B — existing code project without a sheet, before a change across several files:** read-only discovery first (tree, manifests, entry points, latest 10 commits; `deep-scout` if >3 files), then sheet and state, a 5-line summary, then go on.
 
 ## Rule 1 — Disk Is Source of Truth
@@ -22,7 +22,7 @@ If 2 consecutive fix attempts for the same error fail, STOP editing immediately.
 
 ## Rule 4 — Sub-Agent Isolation & Single-Writer Rule
 When delegating heavy exploration (>3 files), noisy test/render-fix loops, or multi-file refactors (respecting each tool's approval guardrails):
-- Sub-agents are **READ-ONLY** on `.context/PROJECT_STATE.md` and `TRIED.md` (**Single-Writer Rule**: only the main orchestrator updates them).
+- Sub-agents are **READ-ONLY** on `.context/PROJECT_STATE.md` and `TRIED.md` (**Single-Writer Rule**: only the main orchestrator updates them). So are parallel chats on one project: its main chat writes, the others report in their pull request or last message.
 - Every sub-agent or cross-agent worker must return ONLY a compact `[HANDOFF REPORT]` (max 20 lines, zero raw logs).
 - **Fresh worker per task,** up to two sub-agents at a time; for more, tell the user the number and wait for the yes. Each has a time box and the `TRIED.md` lines on its area. After its second failure the main agent or a stronger model takes over.
 - **Headless sessions of other tools** (Antigravity, OpenCode, ...) are outside that limit: two or three per tool when the job needs them.
@@ -48,4 +48,4 @@ To improve something (speed, quality, size, cost), work unattended, or compare t
 First look for a tool that already makes it: the project's scripts, `~/.ai-core/tools/README.md`, a connected app (MCP). What is made a second time, or must come out the same every time, becomes a tool with parameters and its own check; later runs call it.
 
 ## Lazy-Loaded Core Skills (`~/.ai-core/skills/`)
-Load on demand only: `project-setup` (Rule 0, before writing or changing a sheet), `measured-loop` (Rule 7), `bug-hunt` (testing by several small models), `frontend-craft` (anything a person sees or operates), `subagent-orchestrator` (Mode 2), `cross-agent-delegate` (Mode 1), `deep-scout` (Discovery/Read-Before-Edit), `state-handoff` (State Sync & Clean Break).
+Load on demand only: `project-setup` (Rule 0, before writing or changing a sheet), `measured-loop` (Rule 7), `bug-hunt` (testing by several small models), `frontend-craft` (anything a person sees or operates), `subagent-orchestrator` (Mode 2), `cross-agent-delegate` (Mode 1), `deep-scout` (Discovery/Read-Before-Edit), `state-handoff` (State Sync, Clean Break, a project's state in git for the cloud).
