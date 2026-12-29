@@ -10,15 +10,25 @@
 
 ```text
 ~/.ai-core/
-├── GLOBAL_RULES.md                 # กฎกลาง (Rules 0–6: Scope Gate, Disk=Truth, Read-Before-Edit, 2-Strike, Single-Writer, Living State, Code Map)
+├── GLOBAL_RULES.md                 # กฎกลาง (Rules 0–8: Scope Gate, Disk=Truth, Read-Before-Edit, 2-Strike, Worker & Adviser, Living State, Code Map, วัดผล, สร้างเครื่องมือครั้งเดียว)
 ├── sync-links.ps1                  # สคริปต์ติดตั้ง & ซ่อม HardLinks / Junctions / Pointers แบบ Idempotent (รันซ้ำได้ปลอดภัย)
 ├── templates/
 │   ├── AGENTS.md                   # เทมเพลตกฎระดับโปรเจกต์ (รองรับทั้ง Software, Video/Motion Graphics, 3D)
 │   ├── PROJECT_STATE.md            # เทมเพลต Living State (<=150 บรรทัด, Whitelist/Blacklist, Single-Writer)
+│   ├── TRIED.md                    # สิ่งที่ลองแล้วเวิร์ค/ไม่เวิร์ค บรรทัดละเรื่อง (<=100 บรรทัด) กันลองซ้ำ
+│   ├── LOOP.md                     # งานยาวหรืองานปรับปรุง: เป้า ตัววัด เพดาน งบ จุดหยุด
 │   └── CODE_MAP.md                 # เทมเพลตแผนผังโค้ด (docs/map/) สำหรับโปรเจกต์ขนาดใหญ่
+├── agents/advisor.md               # ที่ปรึกษาแบบอ่านอย่างเดียว (sub-agent `advisor` ใน Claude Code)
+├── hooks/                          # ระบบบอกเอง ไม่ต้องรอให้ AI จำกฎ: สถานะโปรเจกต์ตอนเริ่ม และขนาดแชตเมื่อยาวเกิน 300k
+├── tools/                          # เครื่องมือที่สร้างครั้งเดียวแล้วเรียกใช้ (สารบัญใน tools/README.md) usage_report.py (วัด usage), headless.py (เรียก worker ของแอปอื่น), hunt.py (ตั้งวงล่าบั๊ก)
+├── tests/                          # เทสต์ของ hooks กับ tools
+├── results/                        # ผลทดสอบส่วนตัวของเจ้าของ repo เท่านั้น (คนเดียว เครื่องเดียว)
 └── skills/
+    ├── measured-loop/SKILL.md      # วงจรวัดผล: แก้ทีละอย่าง วัด เก็บหรือย้อน หยุดเมื่อถึงเป้า เพดาน หรืองบ
+    ├── bug-hunt/SKILL.md           # ล่าบั๊กด้วยโมเดลเล็กหลายตัว: จุดเริ่มต่างกัน บอร์ดเดียวกัน ตรวจซ้ำให้กัน ข้อขัดแย้งส่งโมเดลใหญ่
+    ├── frontend-craft/SKILL.md     # วางแผน สร้าง และพิสูจน์หน้าจอ เป็นหลักตัดสินใจ ไม่กำหนดหน้าตา
     ├── deep-scout/SKILL.md         # สำรวจโค้ด/imports/callers/git log แบบ Read-Only (Brownfield & Read-Before-Edit)
-    ├── state-handoff/SKILL.md      # ซิงก์ .context/PROJECT_STATE.md และทำ Clean Session Break ที่ 50–60% context
+    ├── state-handoff/SKILL.md      # ซิงก์ .context/PROJECT_STATE.md และทำ Clean Session Break เมื่อถึงเวลาเหมาะ
     ├── subagent-orchestrator/SKILL.md # Mode 2: คุม Sub-Agent ภายใน (Single-Writer + รายงานกลับ <=20 บรรทัด)
     └── cross-agent-delegate/SKILL.md  # Mode 1: สร้าง Worker Prompt และรับ [HANDOFF REPORT] ข้ามเครื่องมือ AI
 ```
@@ -44,10 +54,11 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-core\sync-links.p
 ### สิ่งที่ `sync-links.ps1` จัดการให้อัตโนมัติ (แบบไม่ทับ Config เดิม)
 1. **Antigravity:** สร้าง native plugin `~/.gemini/config/plugins/ai-core/` พร้อม NTFS HardLink `rules/AGENTS.md` → `GLOBAL_RULES.md` และผูก `~/.gemini/config/skills.json` เข้ากับ `~/.ai-core/skills`
 2. **Gemini CLI:** สร้าง HardLink `~/.gemini/GLOBAL_RULES.md` และเติม `@./GLOBAL_RULES.md` ลงบนสุดของ `~/.gemini/GEMINI.md` (สำรองไฟล์เดิมเป็น `.bak` หากมีการแก้)
-3. **Claude Code:** เติม `@~/.ai-core/GLOBAL_RULES.md` ลงบนสุดของ `~/.claude/CLAUDE.md` และสร้าง Directory Junctions ของ 4 core skills ใน `~/.claude/skills/`
+3. **Claude Code:** เติม `@~/.ai-core/GLOBAL_RULES.md` ลงบนสุดของ `~/.claude/CLAUDE.md` และสร้าง Directory Junctions ของ 7 core skills ใน `~/.claude/skills/` พร้อม HardLink `~/.claude/agents/advisor.md`
 4. **OpenCode:** เพิ่ม path ของ `GLOBAL_RULES.md` เข้า `instructions` ใน `~/.config/opencode/opencode.json` (โดยไม่ลบทับ MCP servers เดิม) และสร้าง Junctions ใน `~/.config/opencode/skills/`
-5. **Shared `.agents` & Aetox:** สร้าง Junctions ของ 4 core skills ใน `~/.agents/skills/` และ `~/.aetox/skills/` (และผูกกฎ Handoff เข้า `%APPDATA%\aetox\subagents\general.md` หากติดตั้ง Aetox ไว้)
-6. **Git Auto-Sync Hook:** ติดตั้ง `post-merge` และ `post-rewrite` hook ใน `.git/hooks/` เพื่อให้เวลา `git pull` แล้วไฟล์ `GLOBAL_RULES.md` เปลี่ยนแปลง ระบบจะซ่อม NTFS HardLinks ให้เองอัตโนมัติ
+5. **Shared `.agents` & Aetox:** สร้าง Junctions ของ 7 core skills ใน `~/.agents/skills/` และ `~/.aetox/skills/` (และผูกกฎ Handoff เข้า `%APPDATA%\aetox\subagents\general.md` หากติดตั้ง Aetox ไว้)
+6. **Start Hooks (ต้องมี Python 3):** เติม `core_state.py` เข้า `~/.claude/settings.json` (SessionStart, UserPromptSubmit) และ plugin `ai-core` ของ Antigravity (SessionStart) โดยไม่แตะ hook เดิม สำรองไฟล์เดิมเป็น `.before-ai-core.bak`
+7. **Git Auto-Sync Hook:** ติดตั้ง `post-merge` และ `post-rewrite` hook ใน `.git/hooks/` เพื่อให้เวลา `git pull` แล้วไฟล์ `GLOBAL_RULES.md` เปลี่ยนแปลง ระบบจะซ่อม NTFS HardLinks ให้เองอัตโนมัติ
 
 ---
 
@@ -80,9 +91,20 @@ git push
 - **Case B — Brownfield (โปรเจกต์เก่าที่ยังไม่มีระบบ):** เปิดโฟลเดอร์แล้วสั่งงาน Agent จะสำรวจโครงสร้างแบบ Read-Only, สร้าง `AGENTS.md` + `.context/PROJECT_STATE.md`, ซ่อน `.context/` ใน `.git/info/exclude`, สรุป 5 บรรทัด แล้วจึงเริ่มแก้โค้ด
 - *(สำหรับเครื่องมือที่ไม่มี global config เช่น `dsh` / `Freebuff`: ในงานใหม่ให้สั่งนำ 1 บรรทัดว่า `Read ~/.ai-core/GLOBAL_RULES.md first.`)*
 
-### 2. ประโยคสั่งงานตามโหมด (Modes 1–3)
+### 2. วัดผลและคุม Usage
 
-- **ตัดจบแชตยาว ~50–60% / จบ Milestone / รีเซ็ตไอเดียตัน (Clean Break):**
+- **ดูว่าโทเคนไปไหน:** `python ~/.ai-core/tools/usage_report.py --days 7` (อ่านเฉพาะตัวเลขจาก log บนเครื่อง ราคาเป็นราคา API ไว้เทียบกัน ไม่ใช่บิล)
+- **ตัวอย่างผลที่วัดได้:** [`results/`](results/README.md) เป็นผลทดสอบส่วนตัวของเจ้าของ repo คนเดียว เครื่องเดียว
+- **สั่งงานแบบวัดผล:**
+  ```text
+  ใช้ measured-loop ปรับ [อะไร] ให้ได้ [ตัวเลขเป้า] งบไม่เกิน [รอบ / ชั่วโมง / เหรียญ]
+  ```
+- **ถามที่ปรึกษา:** `ให้ advisor ดูแผนนี้ก่อนลงมือ`
+- **ล่าบั๊ก:** `ใช้ bug-hunt กับ [อะไร] ใช้ [กี่] ตัว`
+
+### 3. ประโยคสั่งงานตามโหมด (Modes 1–3)
+
+- **เปิดแชตใหม่เมื่องานมีขั้นตอนชัดแล้ว งานวน หรือบริบทเก่าทำให้พลาด (Clean Break):**
   ```text
   Sync .context/PROJECT_STATE.md แล้วทำ Clean Break ให้หน่อย
   ```

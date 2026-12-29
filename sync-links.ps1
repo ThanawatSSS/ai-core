@@ -14,7 +14,7 @@ $AiCore = $PSScriptRoot
 if (-not $AiCore) { $AiCore = Join-Path $HomeDir '.ai-core' }
 $GlobalRules = Join-Path $AiCore 'GLOBAL_RULES.md'
 $SkillsSrc = Join-Path $AiCore 'skills'
-$SkillNames = @('subagent-orchestrator', 'cross-agent-delegate', 'deep-scout', 'state-handoff')
+$SkillNames = @('subagent-orchestrator', 'cross-agent-delegate', 'deep-scout', 'state-handoff', 'measured-loop', 'bug-hunt', 'frontend-craft')
 
 if (-not (Test-Path -LiteralPath $GlobalRules)) {
     throw "Missing source file: $GlobalRules"
@@ -51,29 +51,33 @@ if ($IncludeCodex) {
     $HardLinkTargets += (Join-Path $HomeDir '.codex\AGENTS.md')
 }
 
-$existingLinksRaw = (& fsutil hardlink list $GlobalRules) 2>&1
-$existingNorm = @()
-foreach ($line in $existingLinksRaw) {
-    $l = $line.ToString().Trim()
-    if ($l.StartsWith('\')) {
-        $existingNorm += ($DrivePrefix + $l).ToLowerInvariant()
+function Repair-HardLinks([string]$Source, [string[]]$Targets) {
+    $existingNorm = @()
+    foreach ($line in ((& fsutil hardlink list $Source) 2>&1)) {
+        $l = $line.ToString().Trim()
+        if ($l.StartsWith('\')) {
+            $existingNorm += ($DrivePrefix + $l).ToLowerInvariant()
+        }
+    }
+    foreach ($target in $Targets) {
+        $parent = Split-Path $target -Parent
+        if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+        if ($existingNorm -contains $target.ToLowerInvariant()) {
+            Write-Host "  [OK] HardLink intact: $target" -ForegroundColor Green
+        } else {
+            if (Test-Path -LiteralPath $target) {
+                Copy-Item -LiteralPath $target -Destination "$target.bak" -Force
+                [System.IO.File]::Delete($target)
+            }
+            New-Item -ItemType HardLink -Path $target -Target $Source | Out-Null
+            Write-Host "  [FIXED] Recreated HardLink: $target -> $Source" -ForegroundColor Yellow
+        }
     }
 }
 
-foreach ($target in $HardLinkTargets) {
-    $parent = Split-Path $target -Parent
-    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    if ($existingNorm -contains $target.ToLowerInvariant()) {
-        Write-Host "  [OK] HardLink intact: $target" -ForegroundColor Green
-    } else {
-        if (Test-Path -LiteralPath $target) {
-            Copy-Item -LiteralPath $target -Destination "$target.bak" -Force
-            [System.IO.File]::Delete($target)
-        }
-        New-Item -ItemType HardLink -Path $target -Target $GlobalRules | Out-Null
-        Write-Host "  [FIXED] Recreated HardLink: $target -> $GlobalRules" -ForegroundColor Yellow
-    }
-}
+Repair-HardLinks $GlobalRules $HardLinkTargets
+# The read-only adviser of Rule 4, as a sub-agent of Claude Code
+Repair-HardLinks (Join-Path $AiCore 'agents\advisor.md') @((Join-Path $HomeDir '.claude\agents\advisor.md'))
 
 Write-Host "`n=== 2. Verifying Global Rule Pointers (Claude, Gemini CLI, OpenCode, Aetox) ===" -ForegroundColor Cyan
 
@@ -231,7 +235,16 @@ foreach ($root in $SkillTargetRoots) {
     }
 }
 
-Write-Host "`n=== 5. Installing Local Git Hooks (auto-repair HardLinks after git pull) ===" -ForegroundColor Cyan
+Write-Host "`n=== 5. Installing Start Hooks (Claude Code, Antigravity) ===" -ForegroundColor Cyan
+$Python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'WindowsApps' } | Select-Object -First 1
+if ($Python) {
+    & $Python.Source (Join-Path $AiCore 'hooks\install.py')
+    if ($LASTEXITCODE -ne 0) { Write-Host "  [FAILED] Hooks were not installed; nothing was changed" -ForegroundColor Red }
+} else {
+    Write-Host "  [SKIP] Python 3 not found: sessions start without the project's state, all else works" -ForegroundColor DarkGray
+}
+
+Write-Host "`n=== 6. Installing Local Git Hooks (auto-repair HardLinks after git pull) ===" -ForegroundColor Cyan
 $GitHooksDir = Join-Path $AiCore '.git\hooks'
 if (Test-Path -LiteralPath $GitHooksDir) {
     $HookBody = "#!/bin/sh`nREPO_ROOT=`"`$(git rev-parse --show-toplevel)`"`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"`$REPO_ROOT/sync-links.ps1`"`n"

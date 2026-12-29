@@ -11,5 +11,7 @@ Desktop.ini
 .DS_Store
 
 # Local scratch / context state
+.cache/
+__pycache__/
 .context/
 scratch/

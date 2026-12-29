@@ -1,7 +1,7 @@
 # Project State (Living — Max 150 Lines)
 
 <!-- WHITELIST: Active goal, verified architecture or creative/media locks, current WIP, latest verified check/render, open blockers, exact next step. -->
-<!-- BLACKLIST: NO resolved errors, NO dead-end attempts, NO raw logs, NO chat history. -->
+<!-- BLACKLIST: NO resolved errors, NO raw logs, NO chat history. A dead end is one line in .context/TRIED.md. -->
 <!-- SINGLE-WRITER RULE: Only the Main Orchestrator (or Mode 3 Direct agent) may edit this file. Sub-agents are READ-ONLY. -->
 
 ## 1. Active Goal & Milestone
